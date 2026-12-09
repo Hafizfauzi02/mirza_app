@@ -1,122 +1,239 @@
 import 'package:flutter/material.dart';
+import 'models/plant_scan.dart';
+import 'screens/auth_screen.dart';
+import 'screens/history_screen.dart';
+import 'services/auth_service.dart';
+import 'screens/home_screen.dart';
+import 'screens/scan_detail_sheet.dart';
+import 'screens/scan_screen.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MyApp extends StatefulWidget {
+  const MyApp({
+    super.key,
+    this.greetingOverride,
+    this.skipAuth = false,
+    this.authService,
+  });
 
-  // This widget is the root of your application.
+  final String? greetingOverride;
+  final bool skipAuth;
+  final AuthService? authService;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final AuthService _auth = widget.authService ?? AuthService();
+  late bool _checking = !widget.skipAuth;
+  late bool _loggedIn = widget.skipAuth;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_checking) {
+      _auth.currentUser().then((user) {
+        if (mounted) {
+          setState(() {
+            _loggedIn = user != null;
+            _checking = false;
+          });
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final Widget home;
+    if (_checking) {
+      home = const Scaffold(body: Center(child: CircularProgressIndicator()));
+    } else if (_loggedIn) {
+      home = GardenShell(
+        greetingOverride: widget.greetingOverride,
+        onLogOut: () async {
+          await _auth.logOut();
+          if (mounted) setState(() => _loggedIn = false);
+        },
+      );
+    } else {
+      home = AuthScreen(
+        authService: _auth,
+        onAuthenticated: () => setState(() => _loggedIn = true),
+      );
+    }
+
     return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //help to frontend
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      title: 'Your Garden',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(),
+      home: home,
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class GardenShell extends StatefulWidget {
+  const GardenShell({super.key, this.greetingOverride, this.onLogOut});
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+  final String? greetingOverride;
+  final VoidCallback? onLogOut;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<GardenShell> createState() => _GardenShellState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _GardenShellState extends State<GardenShell> {
+  int _currentIndex = 0;
+  late List<PlantScan> _scans = List<PlantScan>.from(samplePlantScans);
+  GardenSummary _summary = initialGardenSummary;
 
-  void _incrementCounter() {
+  void _selectTab(int index) {
+    setState(() => _currentIndex = index);
+  }
+
+  void _handleScanCompleted(PlantScan newScan) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _scans = [newScan, ..._scans];
+      _summary = GardenSummary(
+        plantsCount: _summary.plantsCount + 1,
+        alertsCount: _summary.alertsCount +
+            (newScan.status == ScanStatus.healthy ? 0 : 1),
+        scansCount: _summary.scansCount + 1,
+      );
+      _currentIndex = 0;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showScanDetailSheet(context, newScan);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+      backgroundColor: AppColors.background,
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          HomeScreen(
+            summary: _summary,
+            recentScans: _scans,
+            onScanPressed: () => _selectTab(1),
+            onSeeAllPressed: () => _selectTab(2),
+            greetingOverride: widget.greetingOverride,
+          ),
+          ScanScreen(onScanCompleted: _handleScanCompleted),
+          HistoryScreen(scans: _scans),
+        ],
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+      bottomNavigationBar: _GardenBottomBar(
+        currentIndex: _currentIndex,
+        onTap: _selectTab,
+        onLogOut: widget.onLogOut,
+      ),
+    );
+  }
+}
+
+class _GardenBottomBar extends StatelessWidget {
+  const _GardenBottomBar({
+    required this.currentIndex,
+    required this.onTap,
+    this.onLogOut,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final VoidCallback? onLogOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              _NavItem(
+                icon: Icons.home_outlined,
+                label: 'Home',
+                selected: currentIndex == 0,
+                onTap: () => onTap(0),
+              ),
+              _NavItem(
+                icon: Icons.photo_camera_outlined,
+                label: 'Scan',
+                selected: currentIndex == 1,
+                onTap: () => onTap(1),
+              ),
+              _NavItem(
+                icon: Icons.access_time,
+                label: 'History',
+                selected: currentIndex == 2,
+                onTap: () => onTap(2),
+              ),
+              if (onLogOut != null)
+                _NavItem(
+                  icon: Icons.logout,
+                  label: 'Log out',
+                  selected: false,
+                  onTap: onLogOut!,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = selected ? AppColors.accentGreen : AppColors.textPrimary;
+
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text('You have pushed the button this many times:'),
+            Icon(icon, size: 22, color: color),
+            const SizedBox(height: 4),
             Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: color,
+              ),
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
       ),
     );
   }

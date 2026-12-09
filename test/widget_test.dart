@@ -1,30 +1,44 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:mirza_app/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Renders Your Garden dashboard and navigates tabs', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp(greetingOverride: 'GOOD MORNING', skipAuth: true));
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('GOOD MORNING'), findsOneWidget);
+    expect(find.text('Your Garden'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Summary stats
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('PLANTS'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('ALERTS'), findsOneWidget);
+    expect(find.text('47'), findsOneWidget);
+    expect(find.text('SCANS'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // CTA banner & recent scans
+    expect(find.text('Scan a plant'), findsOneWidget);
+    expect(find.text('Monstera deliciosa'), findsOneWidget);
+    expect(find.text('Pothos aureum'), findsOneWidget);
+    expect(find.text('Fiddle Leaf Fig'), findsOneWidget);
+
+    // Open scan detail sheet
+    await tester.tap(find.text('Monstera deliciosa'));
+    await tester.pumpAndSettle();
+    expect(find.text('CARE RECOMMENDATION'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    // Navigate to History via See all
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan History'), findsOneWidget);
+
+    // Navigate to Scan tab
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan a Plant'), findsOneWidget);
   });
 }
