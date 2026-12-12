@@ -1,15 +1,23 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../models/plant_scan.dart';
+import '../services/chilli_classifier.dart';
 import '../theme/app_theme.dart';
 
-/// Frontend Scan screen with a viewfinder frame and simulated leaf capture.
 class ScanScreen extends StatefulWidget {
   const ScanScreen({
     super.key,
     required this.onScanCompleted,
+    this.pickImage,
+    this.analyze,
   });
 
   final ValueChanged<PlantScan> onScanCompleted;
+  final Future<XFile?> Function(ImageSource source)? pickImage;
+  final Future<PlantScan> Function(Uint8List bytes)? analyze;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -18,26 +26,31 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   bool _isAnalyzing = false;
 
-  void _simulateCapture() {
+  Future<void> _selectImage(ImageSource source) async {
     if (_isAnalyzing) return;
     setState(() => _isAnalyzing = true);
-
-    Future<void>.delayed(const Duration(milliseconds: 500), () {
+    try {
+      final file =
+          await (widget.pickImage?.call(source) ??
+              ImagePicker().pickImage(source: source));
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
       if (!mounted) return;
-      final PlantScan newScan = PlantScan(
-        id: 'scan-${DateTime.now().millisecondsSinceEpoch}',
-        plantName: 'Peace Lily',
-        diagnosis: 'Healthy',
-        dateLabel: 'Just now',
-        confidencePercent: 95,
-        status: ScanStatus.healthy,
-        visualStyle: PlantVisualStyle.calathea,
-        careAdvice:
-            'Leaves appear firm and evenly colored. Keep in medium indirect light and water when leaves slightly droop.',
+      await WidgetsBinding.instance.endOfFrame;
+      final scan =
+          await (widget.analyze?.call(bytes) ??
+              ChilliClassifier().analyze(bytes));
+      if (!mounted) return;
+      widget.onScanCompleted(scan);
+    } catch (error, stackTrace) {
+      debugPrint('Leaf analysis failed: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not analyze the photo: $error')),
       );
-      setState(() => _isAnalyzing = false);
-      widget.onScanCompleted(newScan);
-    });
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
+    }
   }
 
   @override
@@ -86,7 +99,7 @@ class _ScanScreenState extends State<ScanScreen> {
                           Text(
                             _isAnalyzing
                                 ? 'Analyzing leaf...'
-                                : 'Center a single leaf\ninside the frame',
+                                : 'Photograph or select\na single chilli leaf',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -102,7 +115,9 @@ class _ScanScreenState extends State<ScanScreen> {
                       left: 20,
                       right: 20,
                       child: FilledButton.icon(
-                        onPressed: _isAnalyzing ? null : _simulateCapture,
+                        onPressed: _isAnalyzing
+                            ? null
+                            : () => _selectImage(ImageSource.camera),
                         icon: _isAnalyzing
                             ? const SizedBox(
                                 width: 18,
@@ -131,6 +146,17 @@ class _ScanScreenState extends State<ScanScreen> {
               ),
             ),
             const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _isAnalyzing
+                    ? null
+                    : () => _selectImage(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Upload from Gallery'),
+              ),
+            ),
+            const SizedBox(height: 14),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
@@ -140,7 +166,8 @@ class _ScanScreenState extends State<ScanScreen> {
                 border: Border.all(color: AppColors.border),
               ),
               child: const Text(
-                'Tip: Use natural daylight and keep both healthy and spotted areas visible for higher accuracy.',
+                'Use a chilli leaf photo in natural daylight. The model always '
+                'predicts one of its known classes, even for unrelated photos.',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,

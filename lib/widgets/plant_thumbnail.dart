@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 import '../models/plant_scan.dart';
 
 /// Offline-safe botanical thumbnail card representing a captured plant photo.
@@ -7,13 +8,26 @@ class PlantThumbnail extends StatelessWidget {
     super.key,
     required this.style,
     this.size = 54,
+    this.imageBytes,
   });
 
   final PlantVisualStyle style;
   final double size;
+  final Uint8List? imageBytes;
 
   @override
   Widget build(BuildContext context) {
+    if (imageBytes != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: Image.memory(
+          imageBytes!,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
     final _ThumbnailPalette palette = _paletteFor(style);
 
     return ClipRRect(

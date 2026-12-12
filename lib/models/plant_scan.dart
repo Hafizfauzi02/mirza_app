@@ -1,18 +1,9 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
-enum ScanStatus {
-  healthy,
-  warning,
-  critical,
-}
+enum ScanStatus { healthy, warning, critical }
 
-enum PlantVisualStyle {
-  monstera,
-  pothos,
-  fiddleLeaf,
-  calathea,
-  snakePlant,
-}
+enum PlantVisualStyle { monstera, pothos, fiddleLeaf, calathea, snakePlant }
 
 class PlantScan {
   const PlantScan({
@@ -24,6 +15,7 @@ class PlantScan {
     required this.status,
     required this.visualStyle,
     required this.careAdvice,
+    this.imageBytes,
   });
 
   final String id;
@@ -34,6 +26,7 @@ class PlantScan {
   final ScanStatus status;
   final PlantVisualStyle visualStyle;
   final String careAdvice;
+  final Uint8List? imageBytes;
 
   String get badgeLabel => status == ScanStatus.healthy ? 'Healthy' : 'Alert';
 }

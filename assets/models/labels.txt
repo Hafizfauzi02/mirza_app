@@ -1,0 +1,6 @@
+bacterial_spot
+cercospora
+curl_virus
+healthy
+nutrient_deficiency
+powdery_mildew

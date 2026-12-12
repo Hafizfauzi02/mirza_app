@@ -5,11 +5,7 @@ import 'plant_thumbnail.dart';
 
 /// Card representing a single plant scan entry in Recent Scans or History.
 class RecentScanCard extends StatelessWidget {
-  const RecentScanCard({
-    super.key,
-    required this.scan,
-    required this.onTap,
-  });
+  const RecentScanCard({super.key, required this.scan, required this.onTap});
 
   final PlantScan scan;
   final VoidCallback onTap;
@@ -33,7 +29,11 @@ class RecentScanCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              PlantThumbnail(style: scan.visualStyle, size: 54),
+              PlantThumbnail(
+                style: scan.visualStyle,
+                size: 54,
+                imageBytes: scan.imageBytes,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -53,10 +53,7 @@ class RecentScanCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      scan.dateLabel,
-                      style: AppTypography.timestamp,
-                    ),
+                    Text(scan.dateLabel, style: AppTypography.timestamp),
                   ],
                 ),
               ),
