@@ -19,3 +19,12 @@ samples, guidance on mobile development, and a full API reference.
 =======
 # mirza_app
 >>>>>>> f99e702ad1f30784fa6cc3fbbc7149174c46376b
+
+## Train AI - capturing and uploading chilli leaf disease detection
+
+[DATA SET]
+https://drive.google.com/drive/folders/1nS69uw6LbHQbR0LxB4fIp4rEBxXqotrx?usp=sharing
+
+[GOOGLE COLLAB]
+https://drive.google.com/drive/folders/1JmipqVJyJyP5ZqFlniae5Dp3dzb2PnX-?usp=sharing
+
